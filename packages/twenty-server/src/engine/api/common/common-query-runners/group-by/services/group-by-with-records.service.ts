@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { isNonEmptyString } from '@sniptt/guards';
-import isEmpty from 'lodash.isempty';
 import { ObjectRecord } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
@@ -17,6 +16,7 @@ import { type CommonGroupByOutputItem } from 'src/engine/api/common/types/common
 import { CommonSelectedFieldsResult } from 'src/engine/api/common/types/common-selected-fields-result.type';
 import { type NestedRelationsReadPathOptions } from 'src/engine/api/common/types/nested-relations-read-path-options.type';
 import { CommonQueryParser } from 'src/engine/api/common/common-query-parsers/common-query.parser';
+import { DEFAULT_ID_ORDER_BY_TIEBREAKER } from 'src/engine/api/common/constants/default-id-order-by-tiebreaker.constant';
 import { formatResultWithGroupByDimensionValues } from 'src/engine/api/common/common-query-runners/group-by/utils/format-result-with-group-by-dimension-values.util';
 import {
   RECORDS_PER_GROUP_LIMIT,
@@ -255,19 +255,16 @@ export class GroupByWithRecordsService {
       .map((groupByDefinition) => groupByDefinition.expression)
       .join(', ');
 
-    if (isEmpty(orderByForRecords)) {
-      return `ROW_NUMBER() OVER (PARTITION BY ${partitionBy})`;
-    }
-
     const commonQueryParser = new CommonQueryParser({
       flatObjectMetadata,
       flatObjectMetadataMaps,
       flatFieldMetadataMaps,
     });
 
+    // Keep row numbering stable across paginated group-by queries with different column filters
     const { orderByRawSQL, relationJoins } = commonQueryParser.getOrderByRawSQL(
       {
-        orderBy: orderByForRecords,
+        orderBy: [...orderByForRecords, DEFAULT_ID_ORDER_BY_TIEBREAKER],
         objectNameSingular: flatObjectMetadata.nameSingular,
       },
     );
